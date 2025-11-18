@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Manage Students — Next</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap" rel="stylesheet">
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<style>
+:root{--green:#1e8f4a;--bg:#f6fff6;--card:#fff;--muted:#314b3c;--shadow:0 10px 25px rgba(0,80,30,0.08)}
+[data-theme="dark"]{--bg:#131313;--card:#1f1f1f;--muted:#cfeed1;--green:#66d07a;}
+*{box-sizing:border-box;font-family:'Poppins',Arial,sans-serif}
+body{margin:0;background:var(--bg);padding:20px;min-height:100vh;color:var(--muted);transition:background .25s}
+.container{max-width:980px;margin:0 auto;background:var(--card);border-radius:14px;padding:22px;box-shadow:var(--shadow);position:relative}
+.header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{margin:0;color:var(--green)}
+.controls{display:flex;gap:8px;align-items:center}
+.searchBar{margin-top:12px;display:flex;gap:8px}
+.searchBar input{padding:10px;border-radius:10px;border:1px solid #dceddc;background:#f8fff8;min-width:240px}
+.btn{background:var(--green);color:#fff;padding:9px 12px;border-radius:10px;border:none;cursor:pointer;font-weight:600}
+.btn.ghost{background:transparent;color:var(--green);border:1px solid rgba(30,143,74,0.12)}
+.list{margin-top:18px;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.card{padding:14px;border-radius:12px;background:linear-gradient(180deg,#fff,#f9fff9);border:1px solid #d4e9d8;cursor:pointer;transition:transform .18s, box-shadow .18s}
+.card:hover{transform:translateY(-4px);box-shadow:0 8px 22px rgba(0,0,0,0.06)}
+.meta{font-size:0.9rem;color:#6d8f7b;margin-top:6px}
+.empty{padding:26px;border:1px dashed #cfe3d3;border-radius:10px;text-align:center;color:#7f9c86;margin-top:18px}
+.theme-toggle{padding:8px 10px;border-radius:10px;border:1px solid rgba(0,0,0,0.06);background:transparent;cursor:pointer}
+
+/* overlay modal */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;z-index:60;animation:fadeIn .18s}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.modal{background:var(--card);border-radius:12px;padding:18px;max-width:720px;width:92%;box-shadow:0 20px 40px rgba(0,0,0,0.18)}
+.modal header{display:flex;justify-content:space-between;align-items:center}
+.modal dl{display:grid;grid-template-columns:120px 1fr;gap:8px 12px;margin-top:12px}
+.modal .actions{display:flex;gap:8px;margin-top:14px;justify-content:flex-end}
+.danger{background:#d9534f;color:#fff;border:none;padding:9px 12px;border-radius:10px;cursor:pointer}
+</style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>Registered Students</h1>
+      <div class="controls">
+        <a href="index.html" class="btn">➕ Add New</a>
+        <button id="clearAll" class="btn btn ghost">Clear All</button>
+        <button id="themeToggle" class="theme-toggle">🌙 Dark Mode</button>
+      </div>
+    </div>
+
+    <div class="searchBar">
+      <input id="searchBox" type="text" placeholder="Search by name, course, or year...">
+    </div>
+
+    <section id="list" aria-live="polite"></section>
+  </div>
+
+<script>
+$(function(){
+  // Theme toggle
+  const currentTheme = localStorage.getItem('theme') || 'light';
+  if(currentTheme === 'dark'){ $('html').attr('data-theme','dark'); $('#themeToggle').text('☀️ Light Mode'); }
+  else $('#themeToggle').text('🌙 Dark Mode');
+
+  $('#themeToggle').on('click', function(){
+    if($('html').attr('data-theme') === 'dark'){ $('html').removeAttr('data-theme'); $(this).text('🌙 Dark Mode'); localStorage.setItem('theme','light'); }
+    else { $('html').attr('data-theme','dark'); $(this).text('☀️ Light Mode'); localStorage.setItem('theme','dark'); }
+  });
+
+  function load(){ try{ return JSON.parse(localStorage.getItem('students') || '[]'); } catch(e){ return []; } }
+  function save(arr){ localStorage.setItem('students', JSON.stringify(arr)); }
+
+  const $list = $('#list'), $search = $('#searchBox');
+
+  function render(filter=''){
+    const arr = load();
+    const q = (filter||'').toLowerCase().trim();
+    if(arr.length === 0){ $list.html('<div class="empty">No matching students found.</div>'); return; }
+    const filtered = arr.filter(s => ((s.firstName||'')+' '+(s.lastName||'')+' '+(s.course||'')+' '+(s.year||'')).toLowerCase().includes(q));
+    if(filtered.length === 0){ $list.html('<div class="empty">No matching students found.</div>'); return; }
+    const $grid = $('<div class="list"></div>');
+    filtered.forEach((s, idx) => {
+      const $c = $(`
+        <div class="card" data-index="${arr.indexOf(s)}" role="button" tabindex="0">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <strong>${s.firstName} ${s.lastName}</strong>
+            <small style="color:var(--green);font-weight:700">${s.year||''}</small>
+          </div>
+          <div class="meta">${s.course || ''}</div>
+        </div>
+      `);
+      $c.on('click keypress', function(e){
+        if(e.type === 'click' || e.key === 'Enter'){ showModal(parseInt($(this).attr('data-index'),10)); }
+      });
+      $grid.append($c);
+    });
+    $list.empty().append($grid);
+  }
+
+  $search.on('input', function(){ render($(this).val()); });
+
+  // modal show
+  function showModal(i){
+    const arr = load(); if(!arr[i]) return;
+    const s = arr[i];
+    const $overlay = $(`
+      <div class="overlay" role="dialog" aria-modal="true">
+        <div class="modal">
+          <header>
+            <h3 style="margin:0;color:var(--green)">${s.firstName} ${s.lastName}</h3>
+            <div>
+              <button id="prev" class="btn btn ghost">◀</button>
+              <button id="next" class="btn btn ghost">▶</button>
+              <button id="close" class="btn">Close</button>
+            </div>
+          </header>
+          <dl>
+            <dt>Email</dt><dd>${s.email || '-'}</dd>
+            <dt>Phone</dt><dd>${s.phone || '-'}</dd>
+            <dt>Course</dt><dd>${s.course || '-'}</dd>
+            <dt>Year Level</dt><dd>${s.year || '-'}</dd>
+            <dt>Address</dt><dd>${s.address || '-'}</dd>
+            <dt>Created</dt><dd>${new Date(s.createdAt).toLocaleString()}</dd>
+          </dl>
+          <div class="actions">
+            <button id="edit" class="btn">Edit</button>
+            <button id="delete" class="danger">Delete</button>
+          </div>
+        </div>
+      </div>
+    `);
+    $('body').append($overlay);
+    $overlay.find('#close').on('click', function(){ $overlay.remove(); });
+    $overlay.find('#delete').on('click', function(){
+      if(confirm('Delete this student?')){ arr.splice(i,1); save(arr); $overlay.remove(); render($search.val()); }
+    });
+    $overlay.find('#edit').on('click', function(){ localStorage.setItem('editStudentId', s.id); $overlay.remove(); location.href='index.html'; });
+
+    $overlay.find('#prev').on('click', function(){
+      $overlay.remove(); showModal((i-1+arr.length)%arr.length);
+    });
+    $overlay.find('#next').on('click', function(){
+      $overlay.remove(); showModal((i+1)%arr.length);
+    });
+  }
+
+  $('#clearAll').on('click', function(){
+    if(confirm('Clear all saved students?')){ localStorage.removeItem('students'); render(); }
+  });
+
+  // initial render
+  render();
+
+});
+</script>
+</body>
+</html>

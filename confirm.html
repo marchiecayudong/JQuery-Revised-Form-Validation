@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Confirm Registration — Confirm</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap" rel="stylesheet">
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<style>
+:root{--green:#1e8f4a;--bg:#f6fff6;--card:#fff;--muted:#314b3c;--shadow:0 10px 25px rgba(0,80,30,0.08)}
+[data-theme="dark"]{--bg:#131313;--card:#1f1f1f;--muted:#cfeed1;--green:#66d07a;--shadow:0 10px 25px rgba(0,255,150,0.04)}
+*{box-sizing:border-box;font-family:'Poppins',Arial,sans-serif}
+body{margin:0;background:var(--bg);display:flex;align-items:center;justify-content:center;min-height:100vh;color:var(--muted);padding:20px;transition:background .25s}
+.container{width:100%;max-width:760px;background:var(--card);border-radius:14px;padding:26px;box-shadow:var(--shadow);position:relative}
+.theme-toggle{position:absolute;right:18px;top:18px;padding:8px 10px;border-radius:10px;border:1px solid rgba(0,0,0,0.06);cursor:pointer}
+h1{text-align:center;color:var(--green);margin-bottom:6px}
+dl{display:grid;grid-template-columns:160px 1fr;gap:8px 14px;margin-top:14px}
+dt{font-weight:700;color:rgba(0,0,0,0.6)}
+dd{margin:0}
+.actions{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}
+.btn{background:var(--green);color:#fff;padding:10px 14px;border-radius:10px;border:none;cursor:pointer;font-weight:600}
+.btn.ghost{background:transparent;color:var(--green);border:1px solid rgba(30,143,74,0.12)}
+.note{text-align:center;margin-top:12px;color:rgba(0,0,0,0.45)}
+</style>
+</head>
+<body>
+  <div class="container">
+    <button id="themeToggle" class="theme-toggle">🌙 Dark Mode</button>
+    <h1>Confirm Your Information</h1>
+    <div id="detailsWrap">
+      <dl id="details"></dl>
+    </div>
+    <div class="actions">
+      <button class="btn ghost" id="editBtn">Edit</button>
+      <button class="btn" id="saveBtn">Confirm & Save</button>
+    </div>
+    <div class="note">Offline & secure — saved to your browser storage.</div>
+  </div>
+
+<script>
+$(function(){
+  // theme
+  const currentTheme = localStorage.getItem('theme') || 'light';
+  if(currentTheme === 'dark') $('html').attr('data-theme','dark'), $('#themeToggle').text('☀️ Light Mode');
+  else $('#themeToggle').text('🌙 Dark Mode');
+
+  $('#themeToggle').on('click', function(){
+    if($('html').attr('data-theme') === 'dark'){ $('html').removeAttr('data-theme'); $(this).text('🌙 Dark Mode'); localStorage.setItem('theme','light'); }
+    else { $('html').attr('data-theme','dark'); $(this).text('☀️ Light Mode'); localStorage.setItem('theme','dark'); }
+  });
+
+  const data = JSON.parse(localStorage.getItem('pendingStudent') || '{}');
+  if(!data || !data.firstName){ alert('No pending data found — returning to form.'); location.href='index.html'; return; }
+
+  function formatKey(k){ return k.replace(/([A-Z])/g,' $1').replace(/^./, s=>s.toUpperCase()); }
+
+  const $details = $('#details');
+  $details.empty();
+  $.each(data, function(k,v){
+    if(['id','createdAt','editing'].includes(k)) return;
+    const $dt = $('<dt>').text(formatKey(k));
+    const $dd = $('<dd>').text(v || '-');
+    $details.append($dt).append($dd);
+  });
+
+  $('#editBtn').on('click', function(){ location.href='index.html'; });
+  $('#saveBtn').on('click', function(){
+    const students = JSON.parse(localStorage.getItem('students') || '[]');
+    if(data.editing){
+      const idx = students.findIndex(s => String(s.id) === String(data.id));
+      if(idx > -1) students[idx] = data;
+      localStorage.removeItem('editStudentId');
+    } else students.push(data);
+    localStorage.setItem('students', JSON.stringify(students));
+    localStorage.removeItem('pendingStudent');
+    location.href = 'next.html';
+  });
+
+});
+</script>
+</body>
+</html>
